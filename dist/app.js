@@ -344,7 +344,7 @@ function openHelp(){
 }
 $('#data-button').onclick=openData;$('#help-button').onclick=openHelp;
 $$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
-window.addEventListener('storage',e=>{if(e.key!==KEY)return;try{if(!e.newValue)return;const loaded=JSON.parse(e.newValue),data=readBackup(loaded);state.sidebarHidden=loaded.sidebarHidden===true;syncSidebar();state.history=updateHistory(data.history,data.tasks,singaporeDate(),{seedRolled:true});state.tasks=rollover(data.tasks,singaporeDate()).tasks;undoStack=[];render();notify('Calendar updated from another tab.');}catch{notify('Could not read changes from another tab.');}});
+window.addEventListener('storage',e=>{if(cloudConfig.enabled||e.key!==KEY)return;try{if(!e.newValue)return;const loaded=JSON.parse(e.newValue),data=readBackup(loaded);state.sidebarHidden=loaded.sidebarHidden===true;syncSidebar();state.history=updateHistory(data.history,data.tasks,singaporeDate(),{seedRolled:true});state.tasks=rollover(data.tasks,singaporeDate()).tasks;undoStack=[];render();notify('Calendar updated from another tab.');}catch{notify('Could not read changes from another tab.');}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDay();});window.addEventListener('focus',syncDay);setInterval(syncDay,15000);
 syncSidebar();render();
 if(initialRollover.count)notify(`${initialRollover.count} unfinished ${initialRollover.count===1?'task returned':'tasks returned'} to DUMP.`);
