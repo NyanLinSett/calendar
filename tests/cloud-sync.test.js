@@ -31,3 +31,21 @@ test('offline changes persist in the queue and sync after reconnecting',async()=
   const e=new CalendarSync(b.client(),{id:'owner'},{storage,onApply:s=>state=readBackup(s),onStatus(){},onConflict(){}});
   try{await e.start(snapshot([task]));await settle(e);navigator.onLine=false;e.capture(snapshot([{...state.tasks[0],title:'Edited while offline'}]));await e.flush();assert.equal(e.pending.size,1);assert.equal(JSON.parse(storage.getItem(e.cacheKey)).pending.length,1);navigator.onLine=true;await e.online();await settle(e);assert.equal(b.rows.get('task:a').data.title,'Edited while offline');}finally{navigator.onLine=true;e.stop();}
 });
+test('weekly target stores sync, persist offline edits and never use the calendar RPC or cache',async()=>{
+  const b=new Backend(),storage=new Storage(),c=b.client(),names=[],tables=[];
+  const rpc=c.rpc,from=c.from;c.rpc=(name,args)=>{names.push(name);return rpc(name,args);};c.from=name=>{tables.push(name);return from(name);};
+  const target={id:'goal',title:'Weekly outcome',week:'2026-11-30',completed:false,order:1,createdAt:'',updatedAt:''};let state;
+  const options={table:'calendar_weekly_targets',rpc:'calendar_apply_target_changes',storage,onApply:s=>state=s,onStatus(){},onConflict(){assert.fail('Unexpected conflict');}};
+  const e=new CalendarSync(c,{id:'owner'},options);
+  try{
+    await e.start({targets:[target]});await settle(e);
+    navigator.onLine=false;e.capture({targets:[{...target,completed:true}]});await e.flush();assert.equal(e.pending.size,1);
+    navigator.onLine=true;await e.online();await settle(e);
+    assert.equal(b.rows.get('target:goal').data.completed,true);
+    assert.equal(state.tasks.length,0);assert.equal(state.history.length,0);
+    assert.ok(names.includes('calendar_apply_target_changes'));assert.ok(!names.includes('calendar_apply_changes'));
+    assert.ok(tables.every(t=>t==='calendar_weekly_targets'));assert.match(e.cacheKey,/calendar.targets.v1/);
+    e.stop();const fresh=new CalendarSync(b.client(),{id:'owner'},{...options,storage:new Storage()});
+    try{await fresh.start({targets:[]});await settle(fresh);assert.equal(state.targets[0].completed,true);}finally{fresh.stop();}
+  }finally{navigator.onLine=true;e.stop();}
+});

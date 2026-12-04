@@ -1,4 +1,5 @@
 import cloudConfig from './cloud-config.js';
+import {readTargets,targetsForWeek,mountTargets} from './weekly-targets.js';
 import {CATEGORIES,BLOCKS,KEY,singaporeDate,dateObject,addDays,monday,formatDate,validDate,rollover,readBackup,mergeTasks,moveTask,validTimeWindow,parseTimeInput,bestBlock,spannedBlocks,timeLabel,timeMinutes,matchesTypes,updateHistory,weeklyReport} from './core.js?v=8';
 
 const $=(s,r=document)=>r.querySelector(s);
@@ -30,10 +31,10 @@ hydrate();
 
 let cloud=null,applyingCloud=false;
 let today=singaporeDate();
-let state={version:2,tasks:[],history:[],sidebarHidden:false,view:window.matchMedia('(max-width:720px)').matches?'day':'week'};
+let state={version:2,tasks:[],history:[],targets:[],targetsCollapsed:false,sidebarHidden:false,view:window.matchMedia('(max-width:720px)').matches?'day':'week'};
 let anchor=today,miniMonth=today.slice(0,7)+'-01',filters={calendar:[],dump:[]},filterScope='calendar',reportWeek=null,search='',undoStack=[],toastTimer,pendingImport=null,storageError=false,corruptStorage=false;
 let raw;
-try{raw=localStorage.getItem(KEY);if(raw){const loaded=JSON.parse(raw),data=readBackup(loaded);state={...state,...data,sidebarHidden:loaded.sidebarHidden===true,view:['day','week'].includes(loaded.view)?loaded.view:state.view};}}
+try{raw=localStorage.getItem(KEY);if(raw){const loaded=JSON.parse(raw),data=readBackup(loaded);state={...state,...data,targets:readTargets(loaded.targets),targetsCollapsed:loaded.targetsCollapsed===true,sidebarHidden:loaded.sidebarHidden===true,view:['day','week'].includes(loaded.view)?loaded.view:state.view};}}
 catch(e){storageError=true;corruptStorage=!!raw;}
 
 function storageWarning(){
@@ -45,18 +46,18 @@ function persist(){
   if(corruptStorage){storageError=true;storageWarning();return;}
   try{localStorage.setItem(KEY,JSON.stringify(state));storageError=false;}catch{storageError=true;}
   storageWarning();
-  if(cloud&&!applyingCloud)cloud.capture({tasks:state.tasks,history:state.history});
+  if(cloud&&!applyingCloud){cloud.capture({tasks:state.tasks,history:state.history});cloud.captureTargets({targets:state.targets});}
 }
 function notify(message,undo=false){
   clearTimeout(toastTimer);const t=$('#toast');t.innerHTML=`<span>${esc(message)}</span>${undo?'<button data-action="undo">Undo</button>':''}<button class="dismiss-toast" data-action="dismiss" aria-label="Dismiss notification">${icon('x')}</button>`;t.hidden=false;
   toastTimer=setTimeout(()=>t.hidden=true,undo?10000:6500);
 }
 $('#toast').addEventListener('click',e=>{if(e.target.closest('[data-action="undo"]'))undo();else if(e.target.closest('[data-action="dismiss"]'))$('#toast').hidden=true;});
-function commit(tasks,message,history=state.history){
-  undoStack.push(structuredClone({tasks:state.tasks,history:state.history}));if(undoStack.length>30)undoStack.shift();
-  state.history=updateHistory(history,tasks,today);state.tasks=rollover(tasks,today).tasks;persist();render();if(message)notify(message,true);
+function commit(tasks,message,history=state.history,targets=state.targets){
+  undoStack.push(structuredClone({tasks:state.tasks,history:state.history,targets:state.targets}));if(undoStack.length>30)undoStack.shift();
+  state.targets=targets;state.history=updateHistory(history,tasks,today);state.tasks=rollover(tasks,today).tasks;persist();render();if(message)notify(message,true);
 }
-function undo(){if(!undoStack.length)return;const previous=undoStack.pop();state.tasks=rollover(previous.tasks,today).tasks;state.history=previous.history;persist();render();notify('Change undone.');}
+function undo(){if(!undoStack.length)return;const previous=undoStack.pop();state.tasks=rollover(previous.tasks,today).tasks;state.history=previous.history;state.targets=previous.targets||state.targets;persist();render();notify('Change undone.');}
 function syncDay(){
   const next=singaporeDate();const changed=next!==today;const wasToday=anchor===today;today=next;
   const result=rollover(state.tasks,today);
@@ -79,13 +80,20 @@ function render(){
   $('#date-range').textContent=state.view==='week'?`${formatDate(start,{day:'numeric',month:'short'})} – ${formatDate(end,{day:'numeric',month:'short'})}`:formatDate(anchor,{weekday:'short',day:'numeric',month:'short'});
   $('#previous').ariaLabel=`Previous ${state.view==='week'?'week':'day'}`;$('#next').ariaLabel=`Next ${state.view==='week'?'week':'day'}`;
   $$('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',b.dataset.view===state.view);});
-  renderMini();renderCategories();renderGrid(days);renderDump();
+  renderMini();renderCategories();renderGrid(days);renderDump();renderTargets();
   $('#filter-banner').hidden=!filters.calendar.length;
   if(filters.calendar.length){$('#filter-banner').innerHTML=`${CATEGORIES.filter(c=>filters.calendar.includes(c.id)).map(c=>`<span class="filter-tag ${c.color}"><span class="category-dot"></span>${esc(c.name)}</span>`).join('')}<button id="clear-filter">Show all</button>`;$('#clear-filter').onclick=()=>{filters.calendar=[];render();};}
   for(const scope of ['calendar','dump']){const button=$(`#${scope}-filter`);button.innerHTML=icon('filter')+filterLabel(scope);button.classList.toggle('has-filter',!!filters[scope].length);}
   if($('#filter-dialog').open)renderFilterOptions();
   if($('#report-dialog').open)renderReport();
 }
+function renderTargets(){targetsUI.render(targetsForWeek(state.targets,anchor),monday(anchor),state.targetsCollapsed);}
+const targetsUI=mountTargets({
+  getWeek:()=>monday(anchor),
+  onChange:change=>{const next=change(state.targets);commit(state.tasks,'Weekly targets updated.',state.history,next);},
+  onToggle:()=>{state.targetsCollapsed=!state.targetsCollapsed;persist();renderTargets();},
+  icon,esc
+});
 function renderMini(){
   const first=monday(miniMonth);const selected=visibleDays();
   $('#mini-calendar').innerHTML=`<div class="mini-header"><span>${formatDate(miniMonth,{month:'long',year:'numeric'})}</span><div class="mini-arrows"><button class="icon-button" data-month="-1" aria-label="Previous month">${icon('chevron-left')}</button><button class="icon-button" data-month="1" aria-label="Next month">${icon('chevron-right')}</button></div></div><div class="mini-grid">${['M','T','W','T','F','S','S'].map(n=>`<span class="weekday">${n}</span>`).join('')}${Array.from({length:42},(_,i)=>{
@@ -322,11 +330,11 @@ function openReport(week=monday(today)){
 $('#report-button').onclick=()=>openReport();$('#sidebar-report').onclick=()=>{closePanels();openReport();};
 function openData(){
   utility('Data & backup',`<p>Your calendar is saved in this browser. Each device has its own calendar for now.</p><p>Export a backup to keep a copy or move your tasks to another device. Import it there to continue.</p><div class="backup-actions"><button class="secondary-button" id="export-data">${icon('download')} Export backup</button><button class="secondary-button" id="import-data">${icon('upload')} Import backup</button></div><input type="file" id="import-file" accept=".json,application/json" hidden><p class="small-note">${state.tasks.length} ${state.tasks.length===1?'task':'tasks'} in this browser · Singapore time<br>Clearing browser data also clears this calendar.</p>${corruptStorage?'<h3>Your existing data is preserved</h3><p>Download the original data before resetting storage.</p><button class="secondary-button" id="export-original">Download original data</button><button class="secondary-button danger-button" id="reset-corrupt">Start a new calendar</button>':''}`);
-  $('#export-data').onclick=()=>{download({version:2,exportedAt:new Date().toISOString(),timezone:'Asia/Singapore',tasks:state.tasks,history:state.history},`calendar-backup-${today}.json`);notify('Backup exported.');};
+  $('#export-data').onclick=()=>{download({version:2,exportedAt:new Date().toISOString(),timezone:'Asia/Singapore',tasks:state.tasks,history:state.history,targets:state.targets},`calendar-backup-${today}.json`);notify('Backup exported.');};
   $('#import-data').onclick=()=>$('#import-file').click();
   $('#import-file').onchange=async e=>{
     const file=e.target.files[0];if(!file)return;
-    try{if(file.size>10*1024*1024)throw new Error('This backup is too large. The limit is 10 MB.');const parsed=JSON.parse(await file.text());pendingImport=readBackup(parsed);openImport();}catch(err){notify(err instanceof SyntaxError?'This file is not valid JSON. Choose a calendar backup.':err.message);}
+    try{if(file.size>10*1024*1024)throw new Error('This backup is too large. The limit is 10 MB.');const parsed=JSON.parse(await file.text());pendingImport={...readBackup(parsed),targets:readTargets(parsed.targets)};openImport();}catch(err){notify(err instanceof SyntaxError?'This file is not valid JSON. Choose a calendar backup.':err.message);}
   };
   if(corruptStorage){$('#export-original').onclick=()=>download(raw,`calendar-original-${today}.json`);$('#reset-corrupt').onclick=()=>{
     utility('Start a new calendar?',`<p>This replaces the unreadable data in this browser. Download the original data first if you want to keep it.</p>`,`<button class="secondary-button" data-close>Cancel</button><button class="primary-button" id="confirm-reset">Start new calendar</button>`);
@@ -336,7 +344,7 @@ function openData(){
 function openImport(){
   const count=pendingImport.tasks.length;
   utility('Import backup',`<p>This backup contains ${count} ${count===1?'task':'tasks'}. How would you like to bring them in?</p><label class="import-choice"><input type="radio" name="import-mode" value="merge" checked><span>Merge with this calendar<small>Keep your current tasks. Matching tasks use the most recently edited version.</small></span></label><label class="import-choice"><input type="radio" name="import-mode" value="replace"><span>Replace this calendar<small>Replace all ${state.tasks.length} current tasks with this backup. You can undo this.</small></span></label><p class="small-note" style="margin-top:16px">Unfinished tasks from past dates return to DUMP. Time events keep their dates.</p>`,`<button class="secondary-button" data-close>Cancel</button><button class="primary-button" id="confirm-import">Import tasks</button>`);
-  $('#confirm-import').onclick=()=>{const mode=$('input[name="import-mode"]:checked').value;commit(mode==='replace'?pendingImport.tasks:mergeTasks(state.tasks,pendingImport.tasks),'Backup imported.',mode==='replace'?pendingImport.history:mergeTasks(state.history,pendingImport.history));pendingImport=null;$('#utility-dialog').close();};
+  $('#confirm-import').onclick=()=>{const mode=$('input[name="import-mode"]:checked').value;commit(mode==='replace'?pendingImport.tasks:mergeTasks(state.tasks,pendingImport.tasks),'Backup imported.',mode==='replace'?pendingImport.history:mergeTasks(state.history,pendingImport.history),mode==='replace'?pendingImport.targets:mergeTasks(state.targets,pendingImport.targets));pendingImport=null;$('#utility-dialog').close();};
 }
 function openHelp(){
   const shortcuts=[['Previous / next day or week',['←','→']],['Go to today',['T']],['Day / week view',['1','7']],['Capture a task',['N']],['Toggle DUMP',['D']],['Undo',['⌘ / Ctrl','Z']],['Show this help',['?']]];
@@ -344,7 +352,7 @@ function openHelp(){
 }
 $('#data-button').onclick=openData;$('#help-button').onclick=openHelp;
 $$('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
-window.addEventListener('storage',e=>{if(cloudConfig.enabled||e.key!==KEY)return;try{if(!e.newValue)return;const loaded=JSON.parse(e.newValue),data=readBackup(loaded);state.sidebarHidden=loaded.sidebarHidden===true;syncSidebar();state.history=updateHistory(data.history,data.tasks,singaporeDate(),{seedRolled:true});state.tasks=rollover(data.tasks,singaporeDate()).tasks;undoStack=[];render();notify('Calendar updated from another tab.');}catch{notify('Could not read changes from another tab.');}});
+window.addEventListener('storage',e=>{if(cloudConfig.enabled||e.key!==KEY)return;try{if(!e.newValue)return;const loaded=JSON.parse(e.newValue),data=readBackup(loaded);state.targets=readTargets(loaded.targets);state.sidebarHidden=loaded.sidebarHidden===true;syncSidebar();state.history=updateHistory(data.history,data.tasks,singaporeDate(),{seedRolled:true});state.tasks=rollover(data.tasks,singaporeDate()).tasks;undoStack=[];render();notify('Calendar updated from another tab.');}catch{notify('Could not read changes from another tab.');}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDay();});window.addEventListener('focus',syncDay);setInterval(syncDay,15000);
 syncSidebar();render();
 if(initialRollover.count)notify(`${initialRollover.count} unfinished ${initialRollover.count===1?'task returned':'tasks returned'} to DUMP.`);
@@ -352,7 +360,8 @@ if(initialRollover.count)notify(`${initialRollover.count} unfinished ${initialRo
 if(cloudConfig.enabled){
   $('#auth-gate').hidden=false;$('.app').inert=true;$('#cloud-account').hidden=false;
   import('./cloud-ui.js').then(({startCloud})=>{
-    cloud=startCloud({config:cloudConfig,getSnapshot:()=>({tasks:state.tasks,history:state.history}),notify,
+    cloud=startCloud({config:cloudConfig,getSnapshot:()=>({tasks:state.tasks,history:state.history}),getTargets:()=>({targets:state.targets}),notify,
+      applyTargets:(snapshot,origin)=>{try{const targets=readTargets(snapshot.targets);if(origin==='remote'||origin==='initial')undoStack=[];applyingCloud=true;state.targets=targets;persist();applyingCloud=false;renderTargets();}catch{applyingCloud=false;notify('Could not read weekly targets. Your local copy is preserved.');}},
       applySnapshot:(snapshot,origin)=>{
         try{
           const data=readBackup(snapshot);applyingCloud=true;

@@ -7,8 +7,8 @@
   <meta name="description" content="Make room for what matters. A personal calendar with four daily blocks and a place to capture every task.">
   <title>Personal Calendar</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=6">
-  <link rel="stylesheet" href="./style.css?v=sync2">
-  <script type="module" src="./app.js?v=sync2"></script>
+  <link rel="stylesheet" href="./style.css?v=targets1">
+  <script type="module" src="./app.js?v=targets1"></script>
 </head>
 <body>
   <div class="app">
@@ -33,6 +33,10 @@
         <div class="date-navigation"><button class="today-button" id="today-button">Today</button><div class="chevrons"><button class="icon-button" id="previous" aria-label="Previous week"><span data-icon="chevron-left"></span></button><button class="icon-button" id="next" aria-label="Next week"><span data-icon="chevron-right"></span></button></div><span class="date-range" id="date-range"></span></div>
         <div class="view-controls"><button class="type-filter-button" id="calendar-filter" aria-label="Filter calendar by task types"><span data-icon="filter"></span> All types</button><button class="report-button" id="report-button" aria-label="This week progress"><span data-icon="report"></span><span>This week</span></button><div class="view-switch" role="group" aria-label="Calendar view"><button data-view="day">Day <kbd>1</kbd></button><button data-view="week">Week <kbd>7</kbd></button></div><button class="dump-toggle" id="dump-toggle"><span data-icon="inbox"></span> DUMP <span id="dump-badge"></span></button></div>
       </div>
+      <section class="weekly-targets" aria-label="Weekly targets">
+        <button class="targets-summary" id="targets-toggle" aria-expanded="true" aria-controls="targets-body"><span class="targets-chevron" data-icon="chevron-right"></span><strong>Weekly targets</strong><span id="targets-week"></span><span class="targets-count" id="targets-count"></span></button>
+        <div id="targets-body"><ul class="targets-list" id="targets-list"></ul><form id="target-add" class="target-add"><span data-icon="plus"></span><input id="target-new-title" aria-label="New weekly target" placeholder="What matters this week?" maxlength="500" required autocomplete="off"><button type="submit">Add target</button></form></div>
+      </section>
       <div class="storage-warning" id="storage-warning" hidden></div>
       <div class="workspace">
         <section class="calendar-pane" aria-label="Calendar">
@@ -51,6 +55,7 @@
     </main>
   </div>
   <div class="scrim" id="scrim" hidden></div>
+  <dialog id="target-dialog" class="task-dialog"></dialog>
   <dialog id="task-dialog" class="task-dialog"></dialog>
   <dialog id="utility-dialog" class="utility-dialog"></dialog><dialog id="filter-dialog" class="filter-dialog"></dialog><dialog id="report-dialog" class="report-dialog"></dialog>
   <section class="auth-gate" id="auth-gate" hidden aria-label="Calendar sign in"><div class="auth-card"><h1>Personal Calendar</h1><p>Sign in to keep your calendar in sync.</p><form id="auth-form"><label for="auth-email">Email</label><input id="auth-email" type="email" autocomplete="username" required><label for="auth-password">Password</label><input id="auth-password" type="password" autocomplete="current-password" required minlength="8"><button class="primary-button" id="auth-submit" type="submit">Sign in</button></form><p id="auth-message" class="auth-message" role="status" hidden></p><button class="auth-mode" id="auth-mode">Create calendar account</button></div></section><dialog class="sync-dialog" id="sync-dialog"></dialog>

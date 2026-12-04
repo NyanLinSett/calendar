@@ -7,7 +7,7 @@ export function diffFields(before={},after={}){
 }
 export function recordsFromState(state){
   const result=new Map();
-  for(const [kind,items] of [['task',state.tasks],['history',state.history]])for(const data of items||[]){const key=`${kind}:${data.id}`;result.set(key,{entity_key:key,kind,data,deleted:false});}
+  for(const [kind,items] of [['task',state.tasks],['history',state.history],['target',state.targets]])for(const data of items||[]){const key=`${kind}:${data.id}`;result.set(key,{entity_key:key,kind,data,deleted:false});}
   return result;
 }
 export function overlayRecords(base,pending){
@@ -16,8 +16,8 @@ export function overlayRecords(base,pending){
   return new Map([...result].filter(([,row])=>!row.deleted));
 }
 export function stateFromRecords(records){
-  const tasks=[],history=[];for(const row of records.values())if(!row.deleted)(row.kind==='task'?tasks:history).push(row.kind==='task'?{date:null,block:null,...row.data}:row.data);
-  return {version:2,tasks,history};
+  const tasks=[],history=[],targets=[];for(const row of records.values())if(!row.deleted)(row.kind==='task'?tasks:row.kind==='target'?targets:history).push(row.kind==='task'?{date:null,block:null,...row.data}:row.data);
+  return {version:2,tasks,history,targets};
 }
 export function captureChanges(base,pending,previous,next,id,inFlight=new Set()){
   const result=new Map(pending);

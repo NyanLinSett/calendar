@@ -27,3 +27,7 @@ The local storage key `fourfold.v1` is retained solely for compatibility with ex
 ## Vercel
 
 `vercel.json` builds the static output with `pnpm build` and deploys `dist/`. Set Supabase Auth's Site URL and allowed redirect URLs to the final Vercel hostname before using email confirmations there. Local sign-in uses Supabase's default `http://localhost:3000` Site URL. Pushes to the linked GitHub main branch trigger a Vercel deployment. Sign in with the existing calendar account on each device. To move tasks from an older hostname, export a V2 backup there and import it after signing in on the new hostname.
+
+## Weekly targets
+
+A collapsible checklist below the navigation toolbar follows the displayed Monday–Sunday week in day and week views. Targets can be added, edited, checked and deleted; they stay with their original week and do not affect scheduled-task reports. The collapse preference stays on each browser. Targets are included in V2 backups and use their own owner-restricted `calendar_weekly_targets` table, Realtime channel and retry queue, so older open clients cannot modify them. Apply `supabase/weekly-targets.sql` after the base schema when setting up another project.
