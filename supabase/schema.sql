@@ -90,6 +90,14 @@ begin
         results := results || jsonb_build_array(to_jsonb(existing));
         continue;
       end if;
+      -- Two devices can materialize the same recurring occurrence at once.
+      -- A deterministic occurrence already in the cloud wins, including tombstones.
+      if (item->>'base_version')::bigint = 0 and item->>'kind' = 'task'
+         and item->'patch'->>'id' ~ '^recurring:[^:]+:\d{4}-\d{2}-\d{2}$'
+         and item->>'entity_key' = 'task:' || (item->'patch'->>'id') then
+        results := results || jsonb_build_array(to_jsonb(existing));
+        continue;
+      end if;
       if existing.kind <> item->>'kind' then raise exception 'Invalid record kind'; end if;
       if existing.version <> (item->>'base_version')::bigint then
         if target_deleted or existing.deleted or (item->>'base_version')::bigint = 0 then

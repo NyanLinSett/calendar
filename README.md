@@ -31,3 +31,7 @@ The local storage key `fourfold.v1` is retained solely for compatibility with ex
 ## Weekly targets
 
 A collapsible checklist below the navigation toolbar follows the displayed Monday–Sunday week in day and week views. Targets can be added, edited, checked and deleted; they stay with their original week and do not affect scheduled-task reports. The collapse preference stays on each browser. Targets are included in V2 backups and use their own owner-restricted `calendar_weekly_targets` table, Realtime channel and retry queue, so older open clients cannot modify them. Apply `supabase/weekly-targets.sql` after the base schema when setting up another project.
+
+## Recurring tasks
+
+Scheduled tasks can repeat every day or on selected weekdays, keeping the title, block and exact Time window. Each occurrence is a separate task with its own completion and weekly-report entry. Editing supports one occurrence or this and future occurrences. Stop repeating removes upcoming unfinished occurrences while retaining completed and past work. Missed ordinary occurrences return to DUMP under the existing rollover rule. Series rules are included in V2 backups and stored in `calendar_recurring_tasks` with owner-only access and their own offline retry queue. Occurrences use deterministic IDs, and the server acknowledges simultaneous generation without duplication. Apply `supabase/recurring-tasks.sql` after the base schema and weekly-targets setup for a fresh project.

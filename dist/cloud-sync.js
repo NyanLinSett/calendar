@@ -2,7 +2,7 @@ import {recordsFromState,overlayRecords,stateFromRecords,captureChanges,acknowle
 export class CalendarSync {
   constructor(client,user,{onApply,onStatus,onConflict,storage=localStorage,table='calendar_entries',rpc='calendar_apply_changes'}){
     Object.assign(this,{client,user,onApply,onStatus,onConflict,storage,table,rpc});this.base=new Map();this.pending=new Map();this.visible=new Map();this.sent=new Set();this.inFlight=new Set();this.stopped=false;this.ready=false;this.busy=false;this.blocked=false;this.retry=1000;
-    this.cacheKey=`${table==='calendar_entries'?'calendar.sync.v1':'calendar.targets.v1'}:${client.supabaseUrl}:${user.id}`;
+    this.cacheKey=`${table==='calendar_entries'?'calendar.sync.v1':table==='calendar_weekly_targets'?'calendar.targets.v1':'calendar.series.v1'}:${client.supabaseUrl}:${user.id}`;
     try{const saved=JSON.parse(storage.getItem(this.cacheKey)||'null');if(saved){this.base=new Map(saved.base);this.pending=new Map(saved.pending);this.visible=overlayRecords(this.base,this.pending);}}catch{onStatus('error','Could not read the sync cache. Export a backup before clearing browser data.');}
     this.online=()=>this.pull().then(()=>this.flush()).catch(e=>this.failed(e));window.addEventListener('online',this.online);
     this.focus=()=>{if(!document.hidden)this.online();};document.addEventListener('visibilitychange',this.focus);

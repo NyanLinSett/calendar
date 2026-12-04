@@ -70,7 +70,7 @@ export function validateBackup(data) {
     if((t.date!==null && !validDate(t.date)) || (t.date===null && t.block!==null) || (t.date!==null && !BLOCKS.some(b=>b.id===t.block))) throw new Error('The backup contains an invalid calendar position.');
     if(t.category==='time'&&!validTimeWindow(t.startTime,t.endTime))throw new Error('A Time task has an invalid time window.');
     const timed=t.category==='time';
-    return {id:t.id,title:t.title.trim(),category:t.category,completed:t.completed,date:t.date,block:timed&&t.date?bestBlock(t.startTime,t.endTime):t.block,order:Number.isFinite(t.order)?t.order:index,createdAt:typeof t.createdAt==='string'?t.createdAt:'',updatedAt:typeof t.updatedAt==='string'?t.updatedAt:'',rolledFrom:validDate(t.rolledFrom)?t.rolledFrom:null,...(timed?{startTime:t.startTime,endTime:t.endTime}:{})};
+    return {id:t.id,title:t.title.trim(),category:t.category,completed:t.completed,date:t.date,block:timed&&t.date?bestBlock(t.startTime,t.endTime):t.block,order:Number.isFinite(t.order)?t.order:index,createdAt:typeof t.createdAt==='string'?t.createdAt:'',updatedAt:typeof t.updatedAt==='string'?t.updatedAt:'',rolledFrom:validDate(t.rolledFrom)?t.rolledFrom:null,...(timed?{startTime:t.startTime,endTime:t.endTime}:{}),...(typeof t.seriesId==='string'&&t.seriesId.length<=100&&validDate(t.occurrenceDate)?{seriesId:t.seriesId,occurrenceDate:t.occurrenceDate}:{})};
   });
 }
 export function readBackup(data) {
