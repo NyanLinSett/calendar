@@ -1,4 +1,4 @@
-const equal=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function diffFields(before={},after={}){
   const patch={};for(const key of new Set([...Object.keys(before),...Object.keys(after)])){
     if(key==='updatedAt')continue;
@@ -16,7 +16,7 @@ export function overlayRecords(base,pending){
   return new Map([...result].filter(([,row])=>!row.deleted));
 }
 export function stateFromRecords(records){
-  const tasks=[],history=[];for(const row of records.values())if(!row.deleted)(row.kind==='task'?tasks:history).push(row.data);
+  const tasks=[],history=[];for(const row of records.values())if(!row.deleted)(row.kind==='task'?tasks:history).push(row.kind==='task'?{date:null,block:null,...row.data}:row.data);
   return {version:2,tasks,history};
 }
 export function captureChanges(base,pending,previous,next,id,inFlight=new Set()){

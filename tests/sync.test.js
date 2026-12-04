@@ -42,3 +42,15 @@ test('task deletions do not delete weekly history records',()=>{
   const pending=captureChanges(b,new Map(),prev,recordsFromState({tasks:[],history:[history]}),id);
   assert.deepEqual([...pending.keys()],['task:a']);assert.equal(pending.get('task:a').deleted,true);
 });
+
+test('new DUMP records preserve explicit null calendar positions through server acknowledgement',()=>{
+  const empty=new Map(),pending=captureChanges(empty,empty,empty,snapshot(task),id);
+  assert.equal(pending.get('task:a').patch.date,null);
+  assert.equal(pending.get('task:a').patch.block,null);
+});
+
+test('existing DUMP records without position fields can still be read',()=>{
+  const {date,block,...legacy}=task;
+  const state=stateFromRecords(new Map([['task:a',row(legacy)]]));
+  assert.equal(state.tasks[0].date,null);assert.equal(state.tasks[0].block,null);
+});

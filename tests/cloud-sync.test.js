@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CalendarSync} from '../dist/cloud-sync.js';
+import {readBackup} from '../dist/core.js';
 class Storage{data=new Map();getItem(k){return this.data.get(k)||null;}setItem(k,v){this.data.set(k,v);}}
 globalThis.window={addEventListener(){},removeEventListener(){}};
 globalThis.document={hidden:false,addEventListener(){},removeEventListener(){}};
 Object.defineProperty(globalThis,'navigator',{value:{onLine:true},configurable:true});
-const task={id:'a',title:'Calendar task',category:'academic',completed:false,date:null,block:null,order:0};
+const task={id:'a',title:'Calendar task',category:'academic',completed:false,date:null,block:null,order:0,createdAt:'2026-12-04T00:00:00Z',updatedAt:'2026-12-04T00:00:00Z',rolledFrom:null};
 const snapshot=tasks=>({tasks,history:[]});
 class Backend{
  rows=new Map();channels=[];writes=[];fullReads=0;
@@ -14,8 +15,8 @@ class Backend{
 async function settle(...engines){for(let i=0;i<30;i++){await new Promise(resolve=>setImmediate(resolve));if(engines.every(e=>!e.busy&&!e.pending.size))return;}throw new Error('Sync did not settle');}
 test('two devices import once and receive additions and completion through Realtime',async()=>{
   const b=new Backend();let firstState,secondState;
-  const first=new CalendarSync(b.client(),{id:'owner'},{storage:new Storage(),onApply:s=>firstState=s,onStatus(){},onConflict(){assert.fail('Unexpected conflict');}});
-  const second=new CalendarSync(b.client(),{id:'owner'},{storage:new Storage(),onApply:s=>secondState=s,onStatus(){},onConflict(){assert.fail('Unexpected conflict');}});
+  const first=new CalendarSync(b.client(),{id:'owner'},{storage:new Storage(),onApply:s=>firstState=readBackup(s),onStatus(){},onConflict(){assert.fail('Unexpected conflict');}});
+  const second=new CalendarSync(b.client(),{id:'owner'},{storage:new Storage(),onApply:s=>secondState=readBackup(s),onStatus(){},onConflict(){assert.fail('Unexpected conflict');}});
   try{
     await first.start(snapshot([task]));await settle(first);await second.start(snapshot([]));await settle(first,second);
     assert.equal(secondState.tasks.length,1);assert.equal(b.rows.size,1);
@@ -27,6 +28,6 @@ test('two devices import once and receive additions and completion through Realt
 });
 test('offline changes persist in the queue and sync after reconnecting',async()=>{
   const b=new Backend(),storage=new Storage();let state;
-  const e=new CalendarSync(b.client(),{id:'owner'},{storage,onApply:s=>state=s,onStatus(){},onConflict(){}});
+  const e=new CalendarSync(b.client(),{id:'owner'},{storage,onApply:s=>state=readBackup(s),onStatus(){},onConflict(){}});
   try{await e.start(snapshot([task]));await settle(e);navigator.onLine=false;e.capture(snapshot([{...state.tasks[0],title:'Edited while offline'}]));await e.flush();assert.equal(e.pending.size,1);assert.equal(JSON.parse(storage.getItem(e.cacheKey)).pending.length,1);navigator.onLine=true;await e.online();await settle(e);assert.equal(b.rows.get('task:a').data.title,'Edited while offline');}finally{navigator.onLine=true;e.stop();}
 });
