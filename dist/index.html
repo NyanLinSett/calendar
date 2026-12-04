@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fafaf9">
+  <meta name="description" content="Make room for what matters. A personal calendar with four daily blocks and a place to capture every task.">
+  <title>Personal Calendar</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=6">
+  <link rel="stylesheet" href="./style.css?v=sync2">
+  <script type="module" src="./app.js?v=sync2"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Calendar navigation">
+      <div class="sidebar-header"><span>Calendar</span><button class="icon-button" id="sidebar-close" aria-label="Hide sidebar" title="Hide sidebar"><span data-icon="panel-left"></span></button></div>
+      <div class="mini-calendar" id="mini-calendar"></div>
+      <div class="section-label">TASK TYPES <button class="text-button" id="reset-filter" hidden>Show all</button></div>
+      <div class="filter-scope" role="group" aria-label="Sidebar task filter target"><button data-filter-scope="calendar" aria-pressed="true">Calendar</button><button data-filter-scope="dump" aria-pressed="false">DUMP</button></div><div class="category-list" id="category-list"></div>
+      <div class="sidebar-note"><span class="note-line"></span><p>Four blocks.<br>A day that feels like yours.</p></div>
+      <footer class="sidebar-footer"><button id="sidebar-report" class="footer-button"><span data-icon="report"></span> Weekly progress</button>
+        <button id="cloud-account" class="footer-button" hidden><span data-icon="globe"></span> Account & sync</button><button id="data-button" class="footer-button"><span data-icon="database"></span> Data & backup <span data-icon="chevron-right"></span></button>
+        <button id="help-button" class="footer-button"><span data-icon="keyboard"></span> Shortcuts & help <kbd>?</kbd></button>
+        <div class="save-status" id="save-status"><span data-icon="check"></span> Saved on this browser</div>
+      </footer>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="heading-group"><button class="icon-button sidebar-toggle" id="menu-button" aria-label="Hide sidebar" aria-controls="sidebar" aria-expanded="true" title="Hide sidebar"><span data-icon="menu"></span></button><div><div class="eyebrow">YOUR PERSONAL CALENDAR</div><h1 id="month-title"></h1></div></div>
+        <div class="topbar-actions"><span class="timezone"><span data-icon="globe"></span> Singapore <span class="muted">GMT+8</span></span><button class="primary-button" id="new-task" aria-label="New task"><span data-icon="plus"></span> <span>New task</span></button></div>
+      </header>
+      <div class="toolbar">
+        <div class="date-navigation"><button class="today-button" id="today-button">Today</button><div class="chevrons"><button class="icon-button" id="previous" aria-label="Previous week"><span data-icon="chevron-left"></span></button><button class="icon-button" id="next" aria-label="Next week"><span data-icon="chevron-right"></span></button></div><span class="date-range" id="date-range"></span></div>
+        <div class="view-controls"><button class="type-filter-button" id="calendar-filter" aria-label="Filter calendar by task types"><span data-icon="filter"></span> All types</button><button class="report-button" id="report-button" aria-label="This week progress"><span data-icon="report"></span><span>This week</span></button><div class="view-switch" role="group" aria-label="Calendar view"><button data-view="day">Day <kbd>1</kbd></button><button data-view="week">Week <kbd>7</kbd></button></div><button class="dump-toggle" id="dump-toggle"><span data-icon="inbox"></span> DUMP <span id="dump-badge"></span></button></div>
+      </div>
+      <div class="storage-warning" id="storage-warning" hidden></div>
+      <div class="workspace">
+        <section class="calendar-pane" aria-label="Calendar">
+          <div class="filter-banner" id="filter-banner" hidden></div>
+          <div class="calendar-scroll" id="calendar-scroll"><div class="calendar" id="calendar"></div></div>
+          <div class="calendar-footer"><span><span data-icon="grip"></span> Drag a task into a block, or click a block to add one.</span><span class="footer-zone">All times in Singapore · GMT+8</span></div>
+        </section>
+        <aside class="dump-panel" id="dump-panel" aria-label="Unscheduled tasks">
+          <div class="dump-header"><div><div class="dump-heading"><span data-icon="inbox"></span><h2>DUMP</h2><span class="count" id="dump-count">0</span></div><p>Out of your head. Into here.</p></div><button class="icon-button dump-close" id="dump-close" aria-label="Close DUMP"><span data-icon="x"></span></button></div>
+          <button class="capture-button" id="capture-task"><span data-icon="plus"></span> Capture a task <kbd>N</kbd></button>
+          <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Find a task…" aria-label="Search DUMP tasks"></label>
+          <button class="type-filter-button dump-type-filter" id="dump-filter" aria-label="Filter DUMP by task types"><span data-icon="filter"></span> All types</button><div class="dump-list" id="dump-list" data-drop="dump"></div>
+          <div class="dump-footer"><span data-icon="rotate"></span><p>Unfinished tasks return at midnight.<br>Time events keep their dates.</p></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <div class="scrim" id="scrim" hidden></div>
+  <dialog id="task-dialog" class="task-dialog"></dialog>
+  <dialog id="utility-dialog" class="utility-dialog"></dialog><dialog id="filter-dialog" class="filter-dialog"></dialog><dialog id="report-dialog" class="report-dialog"></dialog>
+  <section class="auth-gate" id="auth-gate" hidden aria-label="Calendar sign in"><div class="auth-card"><h1>Personal Calendar</h1><p>Sign in to keep your calendar in sync.</p><form id="auth-form"><label for="auth-email">Email</label><input id="auth-email" type="email" autocomplete="username" required><label for="auth-password">Password</label><input id="auth-password" type="password" autocomplete="current-password" required minlength="8"><button class="primary-button" id="auth-submit" type="submit">Sign in</button></form><p id="auth-message" class="auth-message" role="status" hidden></p><button class="auth-mode" id="auth-mode">Create calendar account</button></div></section><dialog class="sync-dialog" id="sync-dialog"></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
